@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>CRUD - Itens</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 700px;
+      margin: 40px auto;
+      padding: 0 20px;
+      background: #fff;
+      color: #000;
+    }
+
+    h1 { font-size: 1.4rem; margin-bottom: 24px; }
+    h2 { font-size: 1rem; margin-bottom: 12px; }
+
+    label { display: block; margin-bottom: 4px; font-size: 0.9rem; }
+
+    input, textarea {
+      width: 100%;
+      padding: 6px 8px;
+      border: 1px solid #999;
+      margin-bottom: 12px;
+      font-size: 0.9rem;
+      box-sizing: border-box;
+    }
+
+    textarea { height: 60px; resize: vertical; }
+
+    button {
+      padding: 6px 16px;
+      font-size: 0.9rem;
+      cursor: pointer;
+      margin-right: 8px;
+    }
+
+    hr { margin: 24px 0; border: none; border-top: 1px solid #ccc; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 8px;
+      border: 1px solid #ccc;
+    }
+
+    th { background: #f0f0f0; }
+
+    #edit-info {
+      display: none;
+      background: #fffbe6;
+      border: 1px solid #ccc;
+      padding: 6px 10px;
+      font-size: 0.85rem;
+      margin-bottom: 12px;
+    }
+  </style>
+</head>
+<body>
+
+<h1>Gerenciar Itens</h1>
+
+<div id="edit-info">Editando item — <span id="edit-id-label"></span></div>
+
+<h2>Formulário</h2>
+
+<label>Nome *</label>
+<input id="f-nome" type="text" placeholder="Nome do item" />
+
+<label>Descrição</label>
+<textarea id="f-desc" placeholder="Descrição"></textarea>
+
+<label>Quantidade</label>
+<input id="f-qty" type="number" placeholder="0" min="0" style="width:120px" />
+
+<div>
+  <button onclick="salvar()">Salvar</button>
+  <button onclick="cancelarEdicao()">Cancelar</button>
+</div>
+
+<hr>
+
+<h2>Lista de Itens (<span id="count">0</span>)</h2>
+
+<table>
+  <thead>
+    <tr>
+      <th>Nome</th>
+      <th>Descrição</th>
+      <th>Qtd</th>
+      <th>Ações</th>
+    </tr>
+  </thead>
+  <tbody id="tbody"></tbody>
+</table>
+
+<p id="vazio" style="display:none; color:#666;">Nenhum item cadastrado.</p>
+
+<script>
+  const API = '/api/items';
+  let editId = null;
+
+  async function carregar() {
+    const res = await fetch(API);
+    const items = await res.json();
+    const tbody = document.getElementById('tbody');
+    const vazio = document.getElementById('vazio');
+    const count = document.getElementById('count');
+
+    count.textContent = items.length;
+
+    if (!items.length) {
+      tbody.innerHTML = '';
+      vazio.style.display = 'block';
+      return;
+    }
+
+    vazio.style.display = 'none';
+    tbody.innerHTML = items.map(item => `
+      <tr>
+        <td>${item.nome}</td>
+        <td>${item.descricao || '-'}</td>
+        <td>${item.quantidade}</td>
+        <td>
+          <button onclick="editar('${item._id}', \`${item.nome}\`, \`${item.descricao || ''}\`, ${item.quantidade})">Editar</button>
+          <button onclick="deletar('${item._id}')">Deletar</button>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  async function salvar() {
+    const nome = document.getElementById('f-nome').value.trim();
+    const descricao = document.getElementById('f-desc').value.trim();
+    const quantidade = parseInt(document.getElementById('f-qty').value) || 0;
+
+    if (!nome) { alert('Nome é obrigatório'); return; }
+
+    const method = editId ? 'PUT' : 'POST';
+    const url = editId ? `${API}/${editId}` : API;
+
+    await fetch(url, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ nome, descricao, quantidade })
+    });
+
+    cancelarEdicao();
+    carregar();
+  }
+
+  function editar(id, nome, descricao, quantidade) {
+    editId = id;
+    document.getElementById('f-nome').value = nome;
+    document.getElementById('f-desc').value = descricao;
+    document.getElementById('f-qty').value = quantidade;
+    document.getElementById('edit-info').style.display = 'block';
+    document.getElementById('edit-id-label').textContent = id;
+    window.scrollTo({ top: 0 });
+  }
+
+  function cancelarEdicao() {
+    editId = null;
+    document.getElementById('f-nome').value = '';
+    document.getElementById('f-desc').value = '';
+    document.getElementById('f-qty').value = '';
+    document.getElementById('edit-info').style.display = 'none';
+  }
+
+  async function deletar(id) {
+    if (!confirm('Deletar este item?')) return;
+    await fetch(`${API}/${id}`, { method: 'DELETE' });
+    carregar();
+  }
+
+  carregar();
+</script>
+</body>
+</html>
